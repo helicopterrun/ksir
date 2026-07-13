@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ksir"
+version = "0.1.0"
+description = "KiCad Schematic Intermediate Representation — LLM-editable YAML that compiles deterministically to .kicad_sch (KiCad 10)"
+requires-python = ">=3.11"
+dependencies = [
+    "kicad-sch-api>=0.5.5,<0.6",
+    "PyYAML>=6.0",
+]
+
+[project.scripts]
+ksir = "ksir.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ksir*"]
