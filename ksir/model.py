@@ -166,6 +166,7 @@ class Sheet:
     blocks: list[BlockRect] = field(default_factory=list)
     no_connects: list[Endpoint] = field(default_factory=list)
     notes: list[Note] = field(default_factory=list)
+    geometry: dict | None = None      # decompiler-emitted; preserve:true = replay
     source: Path | None = None        # where the .ksir was loaded from
 
 
@@ -244,6 +245,12 @@ def load(path: str | Path) -> Sheet:
     for n in doc.get("notes") or []:
         sh.notes.append(Note(str(n["text"]), _pair(n["at"], "note"),
                              _pair(n["size"], "note")))
+
+    geo = doc.get("geometry")
+    if geo is not None:
+        if not isinstance(geo, dict):
+            raise KsirError("geometry: must be a mapping")
+        sh.geometry = geo
     return sh
 
 
@@ -314,6 +321,11 @@ def dump(sh: Sheet) -> str:
         for n in sh.notes:
             out.append(f"  - {{text: {_q(n.text)}, at: [{_n(n.at[0])}, {_n(n.at[1])}], "
                        f"size: [{_n(n.size[0])}, {_n(n.size[1])}]}}")
+    if sh.geometry is not None:
+        # machine-emitted section: PyYAML block dump, insertion order kept so the
+        # serialization is deterministic for a given source document
+        out.append(yaml.safe_dump({"geometry": sh.geometry},
+                                  sort_keys=False, width=100).rstrip())
     return "\n".join(out) + "\n"
 
 

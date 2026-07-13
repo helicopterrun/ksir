@@ -8,6 +8,12 @@ The canonical form is {net_name -> sorted ["REF.PIN", ...]} taken from
   * power/virtual symbols (# refs) excluded — they never reach the PCB
   * net names stripped of the leading "/" a standalone leaf-sheet export adds
   * nets left with zero real nodes dropped
+  * single-node auto-named "unconnected-(...)" nets dropped — they carry no
+    connectivity (a pin joining/leaving a real net still shows on that net's
+    side of the diff), and KiCad's exporter is not even self-consistent about
+    emitting them: whether an NC-marked pin appears depends unreproducibly on
+    the symbol's (instances ...) path and pin type. Dangling-pin policy is
+    ERC's job (the check gate), not the netlist oracle's.
 
 KiCad itself is the net resolver — connectivity is never re-derived from wire
 geometry here (that re-derivation is the bug class that silently merged nets
@@ -54,8 +60,11 @@ def canonical(root: ET.Element) -> Netlist:
             for n in net.findall("node")
             if not (n.get("ref") or "").startswith("#")
         )
-        if nodes:
-            nets[name] = nodes
+        if not nodes:
+            continue
+        if name.startswith("unconnected-(") and len(nodes) == 1:
+            continue
+        nets[name] = nodes
     return nets
 
 

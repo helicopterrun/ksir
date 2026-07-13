@@ -72,6 +72,53 @@ def _cmd_diff(args) -> int:
     return 0 if not lines else 1
 
 
+def _cmd_decompile(args) -> int:
+    from . import decompile as dc
+    sch = Path(args.schematic)
+    sh = dc.decompile(sch, libraries=dc.discover_libraries(sch))
+    print(model.dump(sh), end="")
+    return 0
+
+
+def _cmd_adopt(args) -> int:
+    import tempfile
+
+    from . import decompile as dc
+    sch = Path(args.schematic)
+    out = Path(args.out) if args.out else sch.with_suffix(".ksir")
+    if out.exists() and not args.force:
+        print(f"ksir: {out} already exists (use --force to resync)", file=sys.stderr)
+        return 2
+
+    import os
+    # discovered relative to the sheet dir; store relative to where the .ksir lives
+    libs = [os.path.relpath((sch.parent / l).resolve(), out.parent.resolve())
+            for l in dc.discover_libraries(sch)]
+    sh = dc.decompile(sch, libraries=libs)
+    text = model.dump(sh)
+
+    # the closed-loop gate: serialize -> reload -> recompile -> netlist-diff
+    with tempfile.TemporaryDirectory() as td:
+        trial_ksir = Path(td) / out.name
+        trial_ksir.write_text(text)
+        reloaded = model.load(trial_ksir)
+        reloaded.source = out            # resolve libraries as if beside the sheet
+        trial_sch = Path(td) / sch.name
+        compiler.compile_sheet(reloaded, trial_sch)
+        lines = netdiff.diff(netdiff.netlist(sch), netdiff.netlist(trial_sch))
+
+    if lines:
+        print(f"ADOPT REFUSED — recompile is not netlist-identical to {sch.name}:")
+        print(netdiff.format_diff(lines), end="")
+        return 1
+    out.write_text(text)
+    n_sym = len(sh.symbols)
+    n_net = len(sh.nets)
+    print(f"adopted {sch.name} -> {out}  ({n_sym} symbols, {n_net} nets, "
+          f"round-trip netlist-identical)")
+    return 0
+
+
 def _cmd_fmt(args) -> int:
     p = Path(args.ksir)
     sh = model.load(p)
@@ -105,10 +152,19 @@ def main(argv=None) -> int:
     f.add_argument("ksir")
     f.set_defaults(fn=_cmd_fmt)
 
-    for name in ("decompile", "adopt"):
-        s = sub.add_parser(name, help="(v0.2 — not yet implemented)")
-        s.add_argument("path", nargs="?")
-        s.set_defaults(fn=lambda a, n=name: _nyi(n))
+    dc = sub.add_parser("decompile", help="print the .ksir a sheet decompiles to")
+    dc.add_argument("schematic")
+    dc.set_defaults(fn=_cmd_decompile)
+
+    ad = sub.add_parser(
+        "adopt",
+        help="decompile -> recompile -> netlist-diff gate; writes <sheet>.ksir "
+             "only if the round-trip is netlist-identical")
+    ad.add_argument("schematic")
+    ad.add_argument("--out", help="output .ksir (default: <sheet>.ksir beside the schematic)")
+    ad.add_argument("--force", action="store_true",
+                    help="overwrite an existing .ksir (resync after hand edits)")
+    ad.set_defaults(fn=_cmd_adopt)
 
     args = ap.parse_args(argv)
     try:
@@ -122,12 +178,6 @@ def main(argv=None) -> int:
     except FileNotFoundError as e:
         print(f"ksir: {e}", file=sys.stderr)
         return 2
-
-
-def _nyi(name: str) -> int:
-    print(f"ksir: {name} is the v0.2 round-trip milestone — not implemented yet",
-          file=sys.stderr)
-    return 2
 
 
 if __name__ == "__main__":

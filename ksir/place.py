@@ -281,14 +281,17 @@ class SheetBuilder:
                               fill_type="none")
 
     # -- save with all post-patches -------------------------------------------------
-    def save(self, out_path):
+    def save(self, out_path, restyle=True):
+        """restyle=False for geometry-preserving recompiles: field text styling
+        is replayed from captured properties instead of the standard matrix."""
         out_path = str(out_path)
         self.sch.save(out_path)
         t = pathlib.Path(out_path).read_text()
         t = patch_version(t)                    # KiCad-10 format markers
         t = patch_paper(t, self._paper)         # ANSI paper code
         t = self._patch_text_justify(t)         # block titles: bold, left/bottom
-        t = _style_components(t)                # ref/value styling + autoplace off
+        if restyle:
+            t = _style_components(t)            # ref/value styling + autoplace off
         pathlib.Path(out_path).write_text(t)
         self._check_page_bounds(t)
         return out_path

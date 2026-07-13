@@ -17,6 +17,18 @@ def test_canonical():
     assert nl == {"VIN": ["C1.1", "U1.3"], "GND": ["C1.2"]}   # sorted, no #, no /
 
 
+def test_canonical_drops_singleton_unconnected():
+    xml = """<export><nets>
+      <net name="unconnected-(U1-PA3-Pad5)"><node ref="U1" pin="5"/></net>
+      <net name="unconnected-(U6-CTRL-Pad2)">
+        <node ref="U6" pin="2"/><node ref="R206" pin="2"/>
+      </net>
+    </nets></export>"""
+    nl = netdiff.canonical(ET.fromstring(xml))
+    # 1-node auto nets are exporter noise; multi-node ones are real connections
+    assert nl == {"unconnected-(U6-CTRL-Pad2)": ["R206.2", "U6.2"]}
+
+
 def test_diff_identical():
     a = {"VIN": ["C1.1", "U1.3"]}
     assert netdiff.diff(a, dict(a)) == []
