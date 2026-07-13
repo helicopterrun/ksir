@@ -1,0 +1,46 @@
+ksir: 1
+sheet: buck
+paper: B
+libraries:
+  - ../../LVDS Driver V1/Library/0_Project_Defaults.kicad_sym
+  - ../../LVDS Driver V1/Library/0_External.kicad_sym
+title:
+  title: "S090 Driver — 12 V to 3.3 V Buck (AP63203)"
+  rev: "2026.06.17.1"
+  date: "2026-06-17"
+  origin: "Generated from buck.ksir — DO NOT hand-edit; edit the .ksir and recompile"
+  refs: "Spec: buck_values.md  |  Datasheet: ap63203.pdf (DS41326 Rev.3, Table 2)"
+symbols:
+  # AP63203 fixed-3V3 buck: FB1 EN2 VIN3 | GND4 SW5 BST6
+  U4:  {lib: "0_External:AP63203", value: AP63203, footprint: "0_External:TSOT-26_L2.9-W1.6-P0.95-LS2.8-BL", at: [60, 46]}
+  C50: {type: C, value: 10uF/25V, pkg: "0805", at: [28, 48]}    # input cap
+  C54: {type: C, value: 100nF, at: [38, 48]}                    # input HF bypass
+  R22: {type: R, value: 100k, at: [50, 34]}                     # EN pull-up to VIN
+  C53: {type: C, value: 100nF, at: [78, 34]}                    # bootstrap BST->SW
+  L3:  {type: L, value: 4.7uH, footprint: "0_External:IND-SMD_L4.0-W4.0_FNR40XXS", at: [90, 46]}
+  C51: {type: C, value: 22uF/25V, pkg: "1206", at: [100, 48]}   # output cap 1
+  C52: {type: C, value: 22uF/25V, pkg: "1206", at: [110, 48]}   # output cap 2
+  # 200-series debug kit (power LED + rail test point)
+  R204: {type: R, value: 1k, at: [149, 68], rot: 90}            # LED ballast
+  D204: {lib: "Device:LED", value: GRN, footprint: "LED_SMD:LED_0603_1608Metric", at: [161, 68], rot: 180}
+  TP204: {lib: "Connector:TestPoint_2Pole", value: TestPoint_2Pole, footprint: "TestPoint:TestPoint_2Pads_Pitch2.54mm_Drill0.8mm", at: [190, 68]}
+nets:
+  # FB tied directly to output (fixed 3.3 V part)
+  VIN_3V3: [U4.1@left, L3.2, C51.1, C52.1, R204.1@left, TP204.1@left]
+  LED5:    [R204.2@right, D204.2@left]
+  EN:      [U4.2@left, R22.2]
+  VIN_12V: [U4.3@left, C50.1, C54.1, R22.1]
+  SW:      [U4.5@right, C53.2, L3.1]
+  BST:     [U4.6@right, C53.1]
+  GND:
+    power: "power:GND"
+    pins: [U4.4@right, C50.2, C54.2, C51.2, C52.2, D204.1@right, TP204.2@right]
+hier_pins:
+  VIN_12V: {shape: input, at: [20, 44]}
+  VIN_3V3: {shape: output, at: [120, 44]}
+  GND:     {shape: passive, at: [64, 60]}
+pwr_flags:
+  # GND symbols carry power_input pins; leaf sheet has no on-sheet source
+  - {net: GND, at: [70, 60], dir: down}
+blocks:
+  - {title: "12V -> 3V3 BUCK (AP63203, FIXED 3V3)", rect: [22, 28, 118, 58]}
