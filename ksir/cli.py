@@ -47,16 +47,64 @@ def _cmd_compile(args) -> int:
         lines = netdiff.diff(before, after)
         print("== netlist diff (old -> new) ==")
         print(netdiff.format_diff(lines), end="")
-        outdir = built.parent / "output"
-        if outdir.is_dir():
-            (outdir / "ksir_last_diff.txt").write_text(netdiff.format_diff(lines))
+        _record_diff(built, lines)
     else:
         print(f"== new file: {len(after)} nets ==")
 
     expect = json.loads(Path(args.expect).read_text()) if args.expect else None
     res = check_sheet(built, expect)
     print(res.text(), end="")
-    return 0 if res.ok else 1
+    if not res.ok:
+        return 1
+    if getattr(args, "commit", False):
+        _git_commit(ksir_path, built,
+                    lines if before is not None else [f"new sheet, {len(after)} nets"])
+    return 0
+
+
+def _record_diff(built: Path, lines: list[str]) -> None:
+    """Drop the netlist delta where the kb sidecar's Changes tab reads it:
+    <git toplevel>/output/ksir_last_diff.txt (output/ is regenerable+gitignored
+    by project convention). Falls back to a sibling output/ dir; never fails."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True, cwd=str(built.parent))
+        top = Path(r.stdout.strip()) if r.returncode == 0 else built.parent
+        outdir = top / "output"
+        outdir.mkdir(exist_ok=True)
+        (outdir / "ksir_last_diff.txt").write_text(
+            f"{built.name}\n" + netdiff.format_diff(lines))
+    except OSError:
+        pass
+
+
+def _git_commit(ksir_path: Path, built: Path, diff_lines: list[str]) -> None:
+    """Auto-version a successful compile: one git commit covering the .ksir and
+    its compiled sheet, with the netlist delta as the message body — every agent
+    edit becomes independently revertable (the cheap version of Trace's
+    .history/ snapshots; projects are already git repos)."""
+    import subprocess
+    summary = ("no netlist change" if not diff_lines
+               else diff_lines[0] + (f" (+{len(diff_lines) - 1} more)"
+                                     if len(diff_lines) > 1 else ""))
+    body = "\n".join(diff_lines)
+    msg = f"ksir: {built.stem} — {summary}\n\n{body}\n"
+    r = subprocess.run(["git", "add", "--", str(ksir_path), str(built)],
+                       capture_output=True, text=True, cwd=str(built.parent))
+    if r.returncode != 0:
+        print(f"--commit: git add failed: {r.stderr.strip()}", file=sys.stderr)
+        return
+    r = subprocess.run(["git", "commit", "-m", msg],
+                       capture_output=True, text=True, cwd=str(built.parent))
+    if r.returncode == 0:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True,
+                              cwd=str(built.parent)).stdout.strip()
+        print(f"committed {head}: {summary}")
+    else:
+        out = (r.stdout + r.stderr).strip()
+        print(f"--commit: git commit failed: {out}", file=sys.stderr)
 
 
 def _cmd_check(args) -> int:
@@ -136,6 +184,9 @@ def main(argv=None) -> int:
     c.add_argument("ksir")
     c.add_argument("--out", help="output .kicad_sch (default: <sheet>.kicad_sch beside the .ksir)")
     c.add_argument("--expect", help="JSON expectations for the acceptance check")
+    c.add_argument("--commit", action="store_true",
+                   help="on PASS, git-commit the .ksir + sheet with the netlist "
+                        "diff as the message (auto-versioning)")
     c.set_defaults(fn=_cmd_compile)
 
     k = sub.add_parser("check", help="acceptance test on a .kicad_sch")

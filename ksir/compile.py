@@ -51,6 +51,25 @@ def _lib_and_fp(s: model.SymbolSpec) -> tuple[str, str | None]:
     return lib, s.footprint
 
 
+def _place_grid(b: SheetBuilder, s: model.SymbolSpec) -> None:
+    """Place one symbol whose at: is in 50-mil grid units (authored, not decompiled)."""
+    gx, gy = s.at
+    if s.kind == "R":
+        b.R(s.ref, s.value, gx, gy, pkg=s.pkg, rot=s.rot)
+    elif s.kind == "C":
+        b.C(s.ref, s.value, gx, gy, pkg=s.pkg, rot=s.rot)
+    elif s.kind == "L":
+        b.L(s.ref, s.value, gx, gy, footprint=s.footprint, rot=s.rot)
+    elif s.kind in ("D", "D_Schottky"):
+        b.D(s.ref, s.value, gx, gy, footprint=s.footprint,
+            schottky=(s.kind == "D_Schottky"), rot=s.rot)
+    elif s.kind == "pot":
+        b.pot(s.ref, s.value, gx, gy, footprint=s.footprint, rot=s.rot)
+    else:
+        b.ic(s.lib, s.ref, s.value, gx, gy, footprint=s.footprint,
+             unit=s.unit, rot=s.rot)
+
+
 def build_preserved(sh: Sheet) -> SheetBuilder:
     """Geometry-replay build for adopted sheets: exact mm placements, wires,
     labels, junctions, texts and rectangles replayed verbatim from the
@@ -65,10 +84,15 @@ def build_preserved(sh: Sheet) -> SheetBuilder:
         b.title_block(title=t.title, rev=t.rev, date=t.date, company=t.company,
                       origin=t.origin, refs=t.refs)
 
+    new_syms: list[str] = []
     for ref, s in sh.symbols.items():
         entry = geo.get("symbols", {}).get(ref)
         if not entry:
-            raise KsirError(f"geometry.preserve: no placement for symbol {ref}")
+            # not in the captured geometry -> a symbol ADDED in the .ksir.
+            # Placed on the grid and stub-wired like a fresh sheet.
+            new_syms.append(ref)
+            _place_grid(b, s)
+            continue
         lib_id, fp = _lib_and_fp(s)
         for unit in sorted(entry["units"], key=int):
             u = entry["units"][unit]
@@ -108,6 +132,22 @@ def build_preserved(sh: Sheet) -> SheetBuilder:
     for rc in geo.get("rects", []):
         b.sch.add_rectangle(start=(rc[0], rc[1]), end=(rc[2], rc[3]),
                             stroke_width=0.127, fill_type="none")
+
+    # stub-wire only the endpoints of symbols added since adoption; everything
+    # else is already connected by the replayed geometry
+    if new_syms:
+        added = set(new_syms)
+        for net in sh.nets:
+            for ep in net.endpoints:
+                if ep.ref not in added:
+                    continue
+                sym = sh.symbols[ep.ref]
+                d = ep.direction or _default_direction(sym, ep.pin, net.power)
+                units = ep.length if ep.length is not None else STUB
+                if net.power:
+                    b.stub_power(ep.ref, ep.pin, net.power, direction=d, units=units)
+                else:
+                    b.stub(ep.ref, ep.pin, net.name, direction=d, units=units)
     return b
 
 
@@ -160,6 +200,12 @@ def apply_props(path: Path, geo: dict) -> None:
                     missing.append(p)
                     continue
                 sub, send = _balanced(blk, pm.start())
+                if p["name"] in ("Value", "Footprint"):
+                    # styling from the capture, TEXT from the current build —
+                    # a .ksir value edit must win over the captured snapshot
+                    cur = re.search(r'\(property "' + p["name"] + r'" "([^"]*)"', sub)
+                    if cur:
+                        p = dict(p, value=cur.group(1))
                 blk = blk[:pm.start()] + _prop_text(p) + blk[send:]
             if missing:
                 # insert after the last property block, before the first (pin
@@ -282,21 +328,7 @@ def build(sh: Sheet) -> SheetBuilder:
                       origin=t.origin, refs=t.refs)
 
     for s in sh.symbols.values():
-        gx, gy = s.at
-        if s.kind == "R":
-            b.R(s.ref, s.value, gx, gy, pkg=s.pkg, rot=s.rot)
-        elif s.kind == "C":
-            b.C(s.ref, s.value, gx, gy, pkg=s.pkg, rot=s.rot)
-        elif s.kind == "L":
-            b.L(s.ref, s.value, gx, gy, footprint=s.footprint, rot=s.rot)
-        elif s.kind in ("D", "D_Schottky"):
-            b.D(s.ref, s.value, gx, gy, footprint=s.footprint,
-                schottky=(s.kind == "D_Schottky"), rot=s.rot)
-        elif s.kind == "pot":
-            b.pot(s.ref, s.value, gx, gy, footprint=s.footprint, rot=s.rot)
-        else:
-            b.ic(s.lib, s.ref, s.value, gx, gy, footprint=s.footprint,
-                 unit=s.unit, rot=s.rot)
+        _place_grid(b, s)
 
     for net in sh.nets:
         for ep in net.endpoints:
