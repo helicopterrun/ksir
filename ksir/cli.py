@@ -12,8 +12,11 @@
         Canonical netlist diff between any two schematics.
     ksir fmt <sheet.ksir>
         Rewrite the file in canonical form (stable ordering, minimal diffs).
-    ksir decompile / adopt
-        Not yet implemented (v0.2 — the round-trip milestone).
+    ksir decompile <sheet.kicad_sch>
+        Print the .ksir an existing sheet decompiles to (read-only).
+    ksir adopt <sheet.kicad_sch>
+        Decompile, recompile, netlist-diff; writes <sheet>.ksir only if the round
+        trip is netlist-identical.
 
 Exit codes follow the kicad-bench convention: 0 pass, 1 fail, 2 setup error.
 """
