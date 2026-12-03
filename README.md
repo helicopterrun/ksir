@@ -19,7 +19,8 @@ ksir compile buck.ksir          # -> buck.kicad_sch + netlist-diff + acceptance 
 ksir check   buck.kicad_sch     # ERC triage + node counts + diode polarity
 ksir diff    a.kicad_sch b.kicad_sch
 ksir fmt     buck.ksir          # canonical rewrite
-ksir adopt   sheet.kicad_sch    # v0.2 — decompile round-trip (not yet implemented)
+ksir decompile sheet.kicad_sch  # print the .ksir an existing sheet decompiles to
+ksir adopt   sheet.kicad_sch    # decompile -> recompile -> netlist-diff; writes sheet.ksir only if identical
 ```
 
 Exit codes: `0` pass, `1` fail, `2` setup error (kicad-bench convention).
