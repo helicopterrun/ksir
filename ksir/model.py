@@ -178,7 +178,7 @@ def _pair(v, ctx) -> tuple[float, float]:
 
 def load(path: str | Path) -> Sheet:
     path = Path(path)
-    doc = yaml.safe_load(path.read_text())
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict):
         raise KsirError(f"{path}: not a YAML mapping")
     if doc.get("ksir") != 1:

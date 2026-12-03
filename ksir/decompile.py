@@ -59,7 +59,7 @@ def discover_libraries(sch_path: str | Path) -> list[str]:
     if not table.exists():
         return []
     libs: list[str] = []
-    doc = sexp.parse(table.read_text())
+    doc = sexp.parse(table.read_text(encoding="utf-8"))
     for lib in sexp.children(doc, "lib"):
         uri = sexp.atom(lib, "uri")
         if not uri:
@@ -108,7 +108,7 @@ def _capture_props(sym: list) -> list[dict]:
 def decompile(sch_path: str | Path, libraries: list[str] | None = None) -> Sheet:
     """Parse a .kicad_sch into a geometry-preserving Sheet model."""
     sch_path = Path(sch_path)
-    doc = sexp.parse(sch_path.read_text())
+    doc = sexp.parse(sch_path.read_text(encoding="utf-8"))
     if not doc or doc[0] != "kicad_sch":
         raise KsirError(f"{sch_path}: not a kicad_sch document")
 

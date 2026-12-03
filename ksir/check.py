@@ -47,7 +47,7 @@ def run_erc(sch: str | Path) -> str:
             ["kicad-cli", "sch", "erc", "--severity-error", "--output", rpt, str(sch)],
             capture_output=True, text=True,
         )
-        return Path(rpt).read_text()
+        return Path(rpt).read_text(encoding="utf-8")
     finally:
         Path(rpt).unlink(missing_ok=True)
 
@@ -55,7 +55,7 @@ def run_erc(sch: str | Path) -> str:
 def input_hier_nets(sch: str | Path) -> set[str]:
     """Net names with a hierarchical INPUT (or bidirectional) label on this sheet
     — their driver lives in the not-yet-connected parent."""
-    text = Path(sch).read_text()
+    text = Path(sch).read_text(encoding="utf-8")
     nets = set()
     for m in re.finditer(r'\(hierarchical_label\s+"([^"]+)"(.*?)\(uuid', text, re.S):
         name, body = m.group(1), m.group(2)
