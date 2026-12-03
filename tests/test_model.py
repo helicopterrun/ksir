@@ -37,7 +37,7 @@ DOC = textwrap.dedent("""\
 
 def _load(tmp_path: Path, text: str = DOC) -> model.Sheet:
     p = tmp_path / "demo.ksir"
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return model.load(p)
 
 
@@ -78,6 +78,6 @@ def test_fmt_roundtrip_stable(tmp_path):
     sh = _load(tmp_path)
     once = model.dump(sh)
     p = tmp_path / "again.ksir"
-    p.write_text(once)
+    p.write_text(once, encoding="utf-8")
     twice = model.dump(model.load(p))
     assert once == twice          # canonical form is a fixed point

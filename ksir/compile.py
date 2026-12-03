@@ -183,7 +183,7 @@ def apply_props(path: Path, geo: dict) -> None:
     from .place import _balanced
     props_by_ref = {ref: entry.get("props") or []
                     for ref, entry in geo.get("symbols", {}).items()}
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     pieces, idx = [], 0
     for m in re.finditer(r"\(symbol(?=[\s(])", text):
         if m.start() < idx:
@@ -220,7 +220,7 @@ def apply_props(path: Path, geo: dict) -> None:
         pieces.append(blk)
         idx = end
     pieces.append(text[idx:])
-    path.write_text("".join(pieces))
+    path.write_text("".join(pieces), encoding="utf-8")
 
 
 def apply_hier_justify(path: Path, geo: dict) -> None:
@@ -234,7 +234,7 @@ def apply_hier_justify(path: Path, geo: dict) -> None:
                     if h.get("justify")}
     if not just_by_name:
         return
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     pieces, idx = [], 0
     for m in re.finditer(r'\(hierarchical_label "([^"]+)"', text):
         if m.start() < idx:
@@ -254,7 +254,7 @@ def apply_hier_justify(path: Path, geo: dict) -> None:
         pieces.append(blk)
         idx = end
     pieces.append(text[idx:])
-    path.write_text("".join(pieces))
+    path.write_text("".join(pieces), encoding="utf-8")
 
 
 def restore_ids(path: Path, geo: dict) -> None:
@@ -263,7 +263,7 @@ def restore_ids(path: Path, geo: dict) -> None:
     captured at decompile time. Without this, every recompile would orphan the
     PCB's footprint->symbol links (they bind by symbol uuid)."""
     import re
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     file_uid = geo.get("file_uid")
     if file_uid:
         m = re.search(r'\(uuid\s+"?([0-9a-f-]{36})"?\)', text)
@@ -311,7 +311,7 @@ def restore_ids(path: Path, geo: dict) -> None:
         pieces.append(blk)
         idx = end
     pieces.append(text[idx:])
-    path.write_text("".join(pieces))
+    path.write_text("".join(pieces), encoding="utf-8")
 
 
 def build(sh: Sheet) -> SheetBuilder:

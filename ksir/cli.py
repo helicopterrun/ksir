@@ -51,7 +51,7 @@ def _cmd_compile(args) -> int:
     else:
         print(f"== new file: {len(after)} nets ==")
 
-    expect = json.loads(Path(args.expect).read_text()) if args.expect else None
+    expect = json.loads(Path(args.expect).read_text(encoding="utf-8")) if args.expect else None
     res = check_sheet(built, expect)
     print(res.text(), end="")
     if not res.ok:
@@ -74,7 +74,7 @@ def _record_diff(built: Path, lines: list[str]) -> None:
         outdir = top / "output"
         outdir.mkdir(exist_ok=True)
         (outdir / "ksir_last_diff.txt").write_text(
-            f"{built.name}\n" + netdiff.format_diff(lines))
+            f"{built.name}\n" + netdiff.format_diff(lines), encoding="utf-8")
     except OSError:
         pass
 
@@ -108,7 +108,7 @@ def _git_commit(ksir_path: Path, built: Path, diff_lines: list[str]) -> None:
 
 
 def _cmd_check(args) -> int:
-    expect = json.loads(Path(args.expect).read_text()) if args.expect else None
+    expect = json.loads(Path(args.expect).read_text(encoding="utf-8")) if args.expect else None
     res = check_sheet(args.schematic, expect)
     print(res.text(), end="")
     return 0 if res.ok else 1
@@ -148,7 +148,7 @@ def _cmd_adopt(args) -> int:
     # the closed-loop gate: serialize -> reload -> recompile -> netlist-diff
     with tempfile.TemporaryDirectory() as td:
         trial_ksir = Path(td) / out.name
-        trial_ksir.write_text(text)
+        trial_ksir.write_text(text, encoding="utf-8")
         reloaded = model.load(trial_ksir)
         reloaded.source = out            # resolve libraries as if beside the sheet
         trial_sch = Path(td) / sch.name
@@ -159,7 +159,7 @@ def _cmd_adopt(args) -> int:
         print(f"ADOPT REFUSED — recompile is not netlist-identical to {sch.name}:")
         print(netdiff.format_diff(lines), end="")
         return 1
-    out.write_text(text)
+    out.write_text(text, encoding="utf-8")
     n_sym = len(sh.symbols)
     n_net = len(sh.nets)
     print(f"adopted {sch.name} -> {out}  ({n_sym} symbols, {n_net} nets, "
@@ -170,7 +170,7 @@ def _cmd_adopt(args) -> int:
 def _cmd_fmt(args) -> int:
     p = Path(args.ksir)
     sh = model.load(p)
-    p.write_text(model.dump(sh))
+    p.write_text(model.dump(sh), encoding="utf-8")
     print(f"formatted {p}")
     return 0
 
